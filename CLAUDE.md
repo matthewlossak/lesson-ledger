@@ -19,6 +19,7 @@ Single-user web app to log tutoring sessions and track income.
 - `name` — string
 - `subject` — string
 - `defaultRateTier` — enum: `SENIOR` | `REGULAR`
+- `customRate` — optional $/hr for the student's solo sessions; replaces the tier rate. Groups including them have no default rate
 
 **Session**
 - `date` — date

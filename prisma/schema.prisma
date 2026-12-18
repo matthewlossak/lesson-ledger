@@ -38,6 +38,9 @@ model Student {
   name            String
   subjects        String[]
   defaultRateTier RateTier         @default(REGULAR)
+  // $/hr for this student's solo sessions, replacing the tier rate. Float rather
+  // than Decimal so Student can be passed straight to client components.
+  customRate      Float?
   userId          Int?
   user            User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
   sessions        SessionStudent[]

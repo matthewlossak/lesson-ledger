@@ -23,3 +23,26 @@ export function getRate(tier: RateTier, studentCount: number): number {
   if (studentCount === 2) return tierRates[2];
   return tierRates[3]; // 3+
 }
+
+type RatedStudent = { id: number; defaultRateTier: RateTier; customRate: number | null };
+
+/** Groups that include a custom-rate student have no default rate to fill in. */
+export function needsManualRate(students: RatedStudent[], selectedIds: number[]): boolean {
+  return selectedIds.length > 1 &&
+    students.some(s => selectedIds.includes(s.id) && s.customRate !== null);
+}
+
+/** The rate a session starts with, as a form value ("" when it must be typed in). */
+export function defaultSessionRate(students: RatedStudent[], selectedIds: number[]): string {
+  if (selectedIds.length === 0 || needsManualRate(students, selectedIds)) return "";
+  const selected = students.filter(s => selectedIds.includes(s.id));
+  if (selected.length === 1 && selected[0].customRate !== null) return String(selected[0].customRate);
+  const tier = selected.some(s => s.defaultRateTier === "SENIOR") ? "SENIOR" : "REGULAR";
+  return String(getRate(tier, selectedIds.length));
+}
+
+/** e.g. "Senior", "Regular", or "$100/hr" for a custom rate. */
+export function rateLabel(student: Omit<RatedStudent, "id">): string {
+  if (student.customRate !== null) return `$${student.customRate}/hr`;
+  return student.defaultRateTier === "SENIOR" ? "Senior" : "Regular";
+}

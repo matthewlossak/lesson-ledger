@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/db'
 import { auth } from '@/auth'
 import { formatSessionDate } from '@/lib/sessions'
+import { rateLabel } from '@/lib/rates'
 
 type Period = 'week' | 'month' | 'year' | 'all'
 
@@ -83,7 +84,7 @@ export default async function StudentDetailPage({
       <div className="mb-6">
         <h1 className="text-2xl font-semibold text-foreground">{student.name}</h1>
         <p className="text-sm text-muted mt-1">
-          {student.subjects.join(', ')} · {student.defaultRateTier === 'SENIOR' ? 'Senior' : 'Regular'}
+          {student.subjects.join(', ')} · {rateLabel(student)}
         </p>
       </div>
 

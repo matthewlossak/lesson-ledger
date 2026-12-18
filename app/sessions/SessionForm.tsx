@@ -3,18 +3,11 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Student } from '@/app/generated/prisma/browser'
-import { getRate } from '@/lib/rates'
+import { defaultSessionRate, needsManualRate } from '@/lib/rates'
 import { createSession } from './actions'
 
 function todayString() {
   return new Date().toISOString().split('T')[0]
-}
-
-function autoRate(students: Student[], selectedIds: number[]): string {
-  if (selectedIds.length === 0) return ''
-  const selected = students.filter(s => selectedIds.includes(s.id))
-  const tier = selected.some(s => s.defaultRateTier === 'SENIOR') ? 'SENIOR' : 'REGULAR'
-  return String(getRate(tier, selectedIds.length))
 }
 
 const inputClass = 'w-full border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary'
@@ -26,13 +19,19 @@ export default function SessionForm({ students }: { students: Student[] }) {
   const [rateOverridden, setRateOverridden] = useState(false)
   const [isPending, startTransition] = useTransition()
 
+  // A blank default means the rate has to be typed in, so open the field for it.
+  function resetRate(ids: number[]) {
+    const value = defaultSessionRate(students, ids)
+    setRate(value)
+    setRateOverridden(value === '' && ids.length > 0)
+  }
+
   function toggleStudent(id: number) {
     const next = selectedIds.includes(id)
       ? selectedIds.filter(x => x !== id)
       : [...selectedIds, id]
     setSelectedIds(next)
-    setRate(autoRate(students, next))
-    setRateOverridden(false)
+    resetRate(next)
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -132,8 +131,7 @@ export default function SessionForm({ students }: { students: Student[] }) {
               <button
                 type="button"
                 onClick={() => {
-                  setRate(autoRate(students, selectedIds))
-                  setRateOverridden(false)
+                  resetRate(selectedIds)
                 }}
                 className="text-xs text-muted hover:text-foreground transition-colors"
               >
@@ -153,7 +151,7 @@ export default function SessionForm({ students }: { students: Student[] }) {
         <input
           type="number"
           min="0"
-          step="1"
+          step="0.01"
           value={rate}
           readOnly={!rateOverridden}
           onChange={e => setRate(e.target.value)}
@@ -165,6 +163,9 @@ export default function SessionForm({ students }: { students: Student[] }) {
               : 'bg-badge cursor-default select-none'
           }`}
         />
+        {needsManualRate(students, selectedIds) && (
+          <p className="text-xs text-muted mt-1">A group with a custom-rate student needs its rate typed in.</p>
+        )}
       </div>
 
       {/* Note */}

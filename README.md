@@ -15,7 +15,7 @@ I built LessonLedger for that, and I use it myself. It saves me real time each m
 ## Features
 
 - Fast session logging: date, time, duration, one or more students, and a note on what was covered
-- Automatic rate calculation by tier and group size, with a manual override when needed
+- Automatic rate calculation by tier and group size, or a custom hourly rate per student, with a manual override when needed
 - Per-student history and total earnings over selectable time periods
 - Earnings overview with month-by-month and week-by-week charts
 - Calendar view of upcoming and past sessions

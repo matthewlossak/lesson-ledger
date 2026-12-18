@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import type { Student } from '@/app/generated/prisma/browser'
-import { getRate } from '@/lib/rates'
+import { defaultSessionRate, needsManualRate } from '@/lib/rates'
 import { isUpcoming, formatSessionDate, formatSessionTime } from '@/lib/sessions'
 import { countedMonth, formatDollars, formatMonth, monthName, parseMonthKey } from '@/lib/earnings'
 import { updateSession, deleteSession } from './actions'
@@ -20,13 +20,6 @@ export type SessionRow = {
 
 const inputClass =
   'w-full border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary'
-
-function autoRate(allStudents: Student[], selectedIds: number[]): string {
-  if (selectedIds.length === 0) return ''
-  const selected = allStudents.filter(s => selectedIds.includes(s.id))
-  const tier = selected.some(s => s.defaultRateTier === 'SENIOR') ? 'SENIOR' : 'REGULAR'
-  return String(getRate(tier, selectedIds.length))
-}
 
 // Newest month first. A moved session sits under the month it counts in.
 function groupByMonth(sessions: SessionRow[]) {
@@ -81,13 +74,19 @@ export default function SessionList({
     setRateOverridden(false)
   }
 
+  // A blank default means the rate has to be typed in, so open the field for it.
+  function resetRate(ids: number[]) {
+    const value = defaultSessionRate(allStudents, ids)
+    setRate(value)
+    setRateOverridden(value === '' && ids.length > 0)
+  }
+
   function toggleStudent(id: number) {
     const next = selectedIds.includes(id)
       ? selectedIds.filter(x => x !== id)
       : [...selectedIds, id]
     setSelectedIds(next)
-    setRate(autoRate(allStudents, next))
-    setRateOverridden(false)
+    resetRate(next)
   }
 
   function handleEditSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -321,8 +320,7 @@ export default function SessionList({
                       <button
                         type="button"
                         onClick={() => {
-                          setRate(autoRate(allStudents, selectedIds))
-                          setRateOverridden(false)
+                          resetRate(selectedIds)
                         }}
                         className="text-xs text-muted hover:text-foreground transition-colors"
                       >
@@ -342,7 +340,7 @@ export default function SessionList({
                 <input
                   type="number"
                   min="0"
-                  step="1"
+                  step="0.01"
                   value={rate}
                   readOnly={!rateOverridden}
                   onChange={e => setRate(e.target.value)}
@@ -354,6 +352,9 @@ export default function SessionList({
                       : 'bg-badge cursor-default select-none'
                   }`}
                 />
+                {needsManualRate(allStudents, selectedIds) && (
+                  <p className="text-xs text-muted mt-1">A group with a custom-rate student needs its rate typed in.</p>
+                )}
               </div>
 
               <div className="sm:w-64">

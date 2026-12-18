@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import type { Student } from '@/app/generated/prisma/browser'
+import { rateLabel } from '@/lib/rates'
 import { createStudent, updateStudent, deleteStudent } from './actions'
 
 const PRESET_SUBJECTS = [
@@ -12,6 +13,8 @@ const PRESET_SUBJECTS = [
   'Specialist 3/4',
 ]
 
+type RateChoice = 'REGULAR' | 'SENIOR' | 'CUSTOM'
+
 type ModalState =
   | { open: false }
   | { open: true; student: Student | null }
@@ -20,12 +23,14 @@ export default function StudentList({ students }: { students: Student[] }) {
   const [modal, setModal] = useState<ModalState>({ open: false })
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
   const [customSubject, setCustomSubject] = useState('')
+  const [rateChoice, setRateChoice] = useState<RateChoice>('REGULAR')
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [isPending, startTransition] = useTransition()
 
   function openModal(student: Student | null) {
     setSelectedSubjects(student?.subjects ?? [])
     setCustomSubject('')
+    setRateChoice(student?.customRate != null ? 'CUSTOM' : student?.defaultRateTier ?? 'REGULAR')
     setModal({ open: true, student })
   }
 
@@ -59,7 +64,11 @@ export default function StudentList({ students }: { students: Student[] }) {
     const input = {
       name: fd.get('name') as string,
       subjects: selectedSubjects,
-      defaultRateTier: fd.get('defaultRateTier') as 'REGULAR' | 'SENIOR',
+      // A custom rate keeps the existing tier, which only matters for group sessions.
+      defaultRateTier: rateChoice === 'CUSTOM'
+        ? (modal.open && modal.student?.defaultRateTier) || 'REGULAR'
+        : rateChoice,
+      customRate: rateChoice === 'CUSTOM' ? parseFloat(fd.get('customRate') as string) : null,
     }
     startTransition(async () => {
       if (modal.open && modal.student) {
@@ -120,12 +129,12 @@ export default function StudentList({ students }: { students: Student[] }) {
               <div className="flex items-center gap-4">
                 <span
                   className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                    student.defaultRateTier === 'SENIOR'
+                    student.customRate === null && student.defaultRateTier === 'SENIOR'
                       ? 'bg-violet-100 text-violet-700'
                       : 'bg-badge text-badge-foreground'
                   }`}
                 >
-                  {student.defaultRateTier === 'SENIOR' ? 'Senior' : 'Regular'}
+                  {rateLabel(student)}
                 </span>
 
                 {deletingId === student.id ? (
@@ -271,15 +280,39 @@ export default function StudentList({ students }: { students: Student[] }) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">Rate Tier</label>
-                <select
-                  name="defaultRateTier"
-                  defaultValue={modal.student?.defaultRateTier ?? 'REGULAR'}
-                  className="w-full border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary bg-white"
-                >
-                  <option value="REGULAR">Regular</option>
-                  <option value="SENIOR">Senior</option>
-                </select>
+                <label htmlFor="rate-choice" className="block text-sm font-medium text-foreground mb-1">Rate</label>
+                <div className="flex gap-2">
+                  <select
+                    id="rate-choice"
+                    value={rateChoice}
+                    onChange={e => setRateChoice(e.target.value as RateChoice)}
+                    className="flex-1 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary bg-white"
+                  >
+                    <option value="REGULAR">Regular</option>
+                    <option value="SENIOR">Senior</option>
+                    <option value="CUSTOM">Custom rate</option>
+                  </select>
+                  {rateChoice === 'CUSTOM' && (
+                    <div className="relative w-32">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted">$</span>
+                      <input
+                        name="customRate"
+                        type="number"
+                        min="1"
+                        step="0.01"
+                        defaultValue={(modal.open && modal.student?.customRate) || ''}
+                        required
+                        aria-label="Custom rate in dollars per hour"
+                        placeholder="100"
+                        className={`${inputClass} pl-6 pr-9`}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted">/hr</span>
+                    </div>
+                  )}
+                </div>
+                {rateChoice === 'CUSTOM' && (
+                  <p className="text-xs text-muted mt-1">Used for solo sessions. For groups you type the rate in.</p>
+                )}
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
